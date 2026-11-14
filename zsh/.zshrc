@@ -43,6 +43,9 @@ export GK_SYSTEM=macos-M-series MAKEFLAGS='-j 6 -I Makefiles'
 export PYTHONSTARTUP="$HOME/.config/python/startup.py"
 export PYTHON_HISTORY="$HOME/.local/state/python_history"
 
+# Don't print version and copyright lines when running Python interactively
+alias python="python -q"
+
 # Manage the default Python environment, e.g. `pydefault sync` or
 # `pydefault add sympy`. `UV_PROJECT_ENVIRONMENT` must only ever be set like
 # this, per command. If exported, every uv project would sync into that venv.
