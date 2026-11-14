@@ -1,0 +1,18 @@
+# The environment behind a bare `python` when no virtual environment is active.
+# The venv itself lives in `~/.local/share/python/venv`, and `.zshrc` puts its
+# `bin` directory on `PATH`. Manage it with the `pydefault` function defined
+# there rather than plain `uv`, which would build a stray `.venv` next to this
+# file. After editing this file:
+#
+#   pydefault sync
+#
+# See: https://docs.astral.sh/uv/concepts/projects/config/
+[project]
+name = "python-default"
+version = "0"
+requires-python = "==3.15.*"
+dependencies = ["matplotlib", "numpy", "scipy"]
+
+[tool.uv]
+package = false                    # Only an environment, nothing to build
+python-preference = "only-managed" # Never fall back to Homebrew's Python

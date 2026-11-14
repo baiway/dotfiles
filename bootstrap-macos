@@ -4,7 +4,7 @@ set -euo pipefail
 
 log() { printf "==> %s\n" "$*"; }
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PACKAGES=(git zsh ssh helix ghostty)
+PACKAGES=(git zsh ssh helix ghostty python)
 
 # 1. Xcode Command Line Tools
 if ! xcode-select -p >/dev/null 2>&1; then
@@ -31,10 +31,16 @@ log "Stowing packages: ${PACKAGES[*]}"
 cd "$DOTFILES_DIR"
 stow --target="$HOME" --restow "${PACKAGES[@]}"
 
-# 5. Install Python via uv
+# 5. Install Python via uv, then build the default environment (what a bare
+#    `python` runs when no venv is active; see python/.config/python). The venv
+#    path must match the one in zsh/.zshrc.
 if command -v uv >/dev/null 2>&1; then
-  log "Installing Python 3.14 via uv..."
+  log "Installing Python 3.15 via uv..."
   uv python install 3.15 --default || true
+
+  log "Building the default Python environment..."
+  mkdir -p "$HOME/.local/state" # Python warns after every command if `PYTHON_HISTORY`'s directory is missing
+  UV_PROJECT_ENVIRONMENT="$HOME/.local/share/python/venv" uv sync --project "$HOME/.config/python"
 fi
 
 log "Bootstrap complete. See SETUP.md for remaining manual steps."

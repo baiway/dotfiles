@@ -32,6 +32,24 @@ source <(fzf --zsh)
 # For compiling GS2
 export GK_SYSTEM=macos-M-series MAKEFLAGS='-j 6 -I Makefiles'
 
+# Default Python: with no venv active, `python` is a uv-managed environment
+# with NumPy, SciPy and Matplotlib. Activated venvs still take precedence.
+# Skipped in shells started from inside a venv, so it can't shadow that venv.
+# See: ~/.config/python/pyproject.toml
+[[ -z $VIRTUAL_ENV ]] && path=("$HOME/.local/share/python/venv/bin" $path)
+
+# Preload modules in interactive `python` sessions and keep the REPL history
+# out of `$HOME` (`PYTHON_HISTORY` needs Python 3.13+)
+export PYTHONSTARTUP="$HOME/.config/python/startup.py"
+export PYTHON_HISTORY="$HOME/.local/state/python_history"
+
+# Manage the default Python environment, e.g. `pydefault sync` or
+# `pydefault add sympy`. `UV_PROJECT_ENVIRONMENT` must only ever be set like
+# this, per command. If exported, every uv project would sync into that venv.
+pydefault() {
+  UV_PROJECT_ENVIRONMENT="$HOME/.local/share/python/venv" uv "$@" --project "$HOME/.config/python"
+}
+
 # zoxide (smarter `cd`). Must be initialised *last* so its `chpwd` hook
 # isn't displaced by anything sourced afterwards (otherwise its built-in
 # `doctor` check fires on directory change).

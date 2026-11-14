@@ -18,7 +18,9 @@ The script is idempotent (re-running is safe). It will:
    [`packages`](packages) for CachyOS (both official and AUR).
 4. `stow` each package into `$HOME`, creating symlinks like
    `~/.zshrc → ~/.dotfiles/zsh/.zshrc`.
-5. Install Python via `uv`.
+5. Install Python via `uv`. On macOS, also build the default environment that a
+   bare `python` uses when no venv is active (see
+   [`python/.config/python`](python/.config/python)).
 
 Then follow [`SETUP.md`](SETUP.md) for the remaining manual steps (account sign-ins,
 SSH key generation, theme setting, etc.).
