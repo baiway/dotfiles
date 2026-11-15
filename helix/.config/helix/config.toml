@@ -3,7 +3,7 @@ theme = "nord"
 [editor]
 scroll-lines = 1
 mouse = true
-shell = ["bash"]
+shell = ["bash", "-c"]
 bufferline = "always"
 rulers = [90]
 soft-wrap.enable = true
