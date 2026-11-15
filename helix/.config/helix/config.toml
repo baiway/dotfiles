@@ -17,3 +17,10 @@ right = ["version-control", "diagnostics", "selections", "position"]
 [editor.indent-guides]
 render = true
 character = "|"
+
+# `space v`: view the cursor's line of LaTeX in the PDF (Sioyek). `gs` in
+# Sioyek comes back. See sioyek/.local/bin/view-in-pdf. Helix has no labels
+# for custom bindings and shows this command in the `space` menu, so it is
+# kept short.
+[keys.normal.space]
+v = ":sh view-in-pdf %{buffer_name} %{cursor_line}"

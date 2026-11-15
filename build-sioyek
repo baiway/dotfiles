@@ -100,6 +100,11 @@ sed -e "s/@EXECUTABLE@/sioyek/" \
     -e "s/@ICON@/sioyek.icns/" \
     -e "s/@SHORT_VERSION@/dev-$COMMIT/" \
     resources/Info.plist > "$STAGED/Contents/Info.plist"
+# Inverse search (sioyek/.config/sioyek/show-in-helix) drives Ghostty with
+# AppleScript. macOS only offers to allow that if the app says why it asks.
+plutil -insert NSAppleEventsUsageDescription \
+  -string "Sioyek opens LaTeX source in Helix by controlling Ghostty." \
+  "$STAGED/Contents/Info.plist"
 
 quietly macdeployqt "$STAGED"
 quietly codesign --force --deep --sign - "$STAGED"

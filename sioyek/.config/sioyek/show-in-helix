@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Show a line of LaTeX source in Helix ("inverse search"). Sioyek runs this
+# through `inverse_search_command` (see prefs_user.config).
+#
+#   show-in-helix <file> <line>
+#
+# Helix has no remote control, so this types `:open <file>:<line>` into the
+# Ghostty terminal that is running it, through Ghostty's AppleScript interface
+# (macOS only, Ghostty 1.3 or later). With several Helix instances open, it
+# picks the one whose working directory contains the file; with none, it opens
+# a new Ghostty tab running Helix.
+#
+# The first time, macOS asks whether Sioyek may control Ghostty. If that was
+# denied: System Settings -> Privacy & Security -> Automation.
+set -euo pipefail
+
+[[ $# -ge 2 ]] || { echo "Usage: show-in-helix <file> <line>" >&2; exit 1; }
+file="$1"
+line="$2"
+
+# Nobody sees this script's output, so a failure is reported in Sioyek's
+# status bar, and cleared by the next search that works.
+SIOYEK="/Applications/sioyek.app/Contents/MacOS/sioyek"
+failed="${TMPDIR:-/tmp}/show-in-helix.failed"
+error=""
+report() {
+  if [[ $1 -ne 0 ]]; then
+    touch "$failed"
+    "$SIOYEK" --nofocus --execute-command set_status_string \
+      --execute-command-data "show-in-helix failed: ${error:-exit code $1}" >/dev/null 2>&1
+  elif [[ -e $failed ]]; then
+    rm -f "$failed"
+    "$SIOYEK" --nofocus --execute-command clear_status_string >/dev/null 2>&1
+  fi
+}
+
+# Sioyek runs this once per SyncTeX match, and one click can match several
+# boxes. Only the first of a burst gets through.
+lock="${TMPDIR:-/tmp}/show-in-helix.lock"
+if [[ -d $lock && -n $(find "$lock" -maxdepth 0 -mmin +1) ]]; then
+  rmdir "$lock" # Left behind by a run that was killed
+fi
+mkdir "$lock" 2>/dev/null || exit 0
+trap 'status=$?; rmdir "$lock"; report "$status"' EXIT
+
+# Every Ghostty terminal as "<id> <pid of its foreground process>"
+terminals="$(osascript 2>&1 <<'EOF'
+tell application "Ghostty"
+  set out to ""
+  repeat with t in terminals
+    set out to out & (id of t) & " " & (pid of t) & linefeed
+  end repeat
+  return out
+end tell
+EOF
+)" || { error="$terminals"; exit 1; }
+
+# Of the terminals running Helix, take the one whose working directory is the
+# closest ancestor of the file.
+target=""
+best=0
+while read -r id pid; do
+  command="$(ps -o comm= -p "$pid" 2>/dev/null || true)"
+  [[ ${command##*/} == hx ]] || continue
+  cwd="$(lsof -a -d cwd -p "$pid" -Fn | sed -n 's/^n//p')"
+  if [[ $file == "$cwd"/* && ${#cwd} -gt $best ]]; then
+    target="$id"
+    best=${#cwd}
+  fi
+done <<<"$terminals"
+
+if [[ -n $target ]]; then
+  # Escape leaves insert mode (or a menu), then `:open` is typed as a command
+  error="$(osascript - "$target" "open $file:$line" 2>&1 <<'EOF'
+on run {terminalId, helixCommand}
+  tell application "Ghostty"
+    set t to first terminal whose id is terminalId
+    send key "escape" to t
+    send key "escape" to t
+    send key "semicolon" modifiers "shift" to t
+    input text helixCommand to t
+    send key "enter" to t
+    focus t
+  end tell
+end run
+EOF
+  )"
+else
+  # No Helix has this project open: start one in a new tab, from the root of
+  # the file's repository so that the next search finds it.
+  dir="$(dirname "$file")"
+  root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || echo "$dir")"
+  error="$(osascript - "$root" "hx '$file':$line" 2>&1 <<'EOF'
+on run {root, shellCommand}
+  tell application "Ghostty"
+    set cfg to new surface configuration
+    set initial working directory of cfg to root
+    set initial input of cfg to shellCommand & linefeed
+    if (count of windows) is 0 then
+      new window with configuration cfg
+    else
+      new tab in front window with configuration cfg
+    end if
+    activate
+  end tell
+end run
+EOF
+  )"
+fi
