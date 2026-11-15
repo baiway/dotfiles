@@ -5,6 +5,7 @@ Run the bootstrap first (see [`README.md`](README.md) — three lines). Once it 
 ## 1. Manual installations
 - [ ] [Proton Pass Firefox extension](https://addons.mozilla.org/en-US/firefox/addon/proton-pass/)
 - [ ] [GlobalProtect](https://vpn.york.ac.uk)
+- [ ] Sioyek (macOS): run `./build-sioyek` (see [`README.md`](README.md))
 
 ## 2. Changing operating system defaults
 ### macOS

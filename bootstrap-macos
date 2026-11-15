@@ -4,7 +4,7 @@ set -euo pipefail
 
 log() { printf "==> %s\n" "$*"; }
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PACKAGES=(git zsh ssh helix ghostty python)
+PACKAGES=(git zsh ssh helix ghostty python sioyek)
 
 # 1. Xcode Command Line Tools
 if ! xcode-select -p >/dev/null 2>&1; then
