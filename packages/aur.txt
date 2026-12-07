@@ -21,7 +21,5 @@
 
 proton-pass-bin        # repackages Proton's official .deb
 sddm-silent-theme      # Login manager theme. See: https://github.com/uiriansan/SilentSDDM
-bolt-launcher          # Third-party RuneScape launcher
-openssl-1.1            # Requirement of Bolt
 protonmail-bridge-bin  # [vendor] Not in the AUR; built from Proton's own PKGBUILD.
                        # Required to open Proton Mail in Thunderbird.

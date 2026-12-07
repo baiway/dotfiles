@@ -6,7 +6,7 @@
 
 # --- toolchain needed to build AUR packages ---
 base-devel        # Package group with the compilers/tools `makepkg` needs
-cmake             # Not in base-devel; `bolt-launcher` needs it to build
+cmake             # Not in base-devel; a common `makepkg` dependency for AUR builds
 git               # Version control. See: https://git-scm.com/
 paru              # AUR helper; builds packages/aur.txt. See: https://github.com/Morganamilo/paru
 
