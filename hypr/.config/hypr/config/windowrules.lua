@@ -86,14 +86,18 @@ local floatApps = {
 for _, m in ipairs(floatApps) do hl.window_rule({ match = m, float = true }) end
 
 -- Float Common Modals
+-- Class is safe to match loosely: an app assigns its own and it never changes.
+-- A title is whatever document or page is open, so every title match here is
+-- exact. There used to be a `title = "^(.*dialog.*)$"` entry, which floated any
+-- window that merely had "dialog" somewhere in its title -- an Obsidian note or
+-- a browser tab was enough to do it.
 local modalMatches = {
     { title = "^(Open|Authentication Required|Add Folder to Workspace|Choose Files|Save As|Confirm to replace files|File Operation Progress)$" },
+    { title = "^(File Upload|Choose wallpaper|Library)$" },
     { initial_title = "^(Open File)$" },
     { class = "^([Xx]dg-desktop-portal-gtk)$" },
-    { title = "^(File Upload|Choose wallpaper|Library)(.*)$" },
-    { class = "^(.*dialog.*)$" },
-    { title = "^(.*dialog.*)$" },
-    { class = "^(hyprland-share-picker)$"},
+    { class = "^(.*[Dd]ialog.*)$" },
+    { class = "^(hyprland-share-picker)$" },
 }
 for _, m in ipairs(modalMatches) do hl.window_rule({ match = m, float = true }) end
 
@@ -116,17 +120,4 @@ hl.window_rule({
         pin        = false,
     },
     no_focus = true,
-})
-
--- RuneScape 3 ---------------------------------------------------------------
--- RS3 is an XWayland window (class "RuneScape"). Float it at the monitor's
--- logical size so it opens filling the screen instead of joining the tiling
--- layout. Kept from the old Alt1 block -- delete this if you'd rather RS3 tile.
-hl.window_rule({
-    name    = "rs3-fullscreen",
-    match   = { class = "^(RuneScape)$" },
-    monitor = PRIMARY_MONITOR,
-    move    = { 0, 0 },
-    size    = { "monitor_w", "monitor_h" },
-    float   = true,
 })
