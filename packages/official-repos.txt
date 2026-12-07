@@ -6,6 +6,7 @@
 
 # --- toolchain needed to build AUR packages ---
 base-devel        # Package group with the compilers/tools `makepkg` needs
+cmake             # Not in base-devel; `bolt-launcher` needs it to build
 git               # Version control. See: https://git-scm.com/
 paru              # AUR helper; builds packages/aur.txt. See: https://github.com/Morganamilo/paru
 
@@ -57,6 +58,7 @@ claude-desktop      # Generative AI client. See: https://claude.ai/
 vlc                 # Media player
 vlc-plugins-all
 discord             # Instant-messaging application
+satty               # Screenshot annotation; floated by a rule in hypr windowrules.lua
 fuse2               # Provides libfuse.so.2, needed to launch most AppImages
 
 # --- Core / Bundled with Cachy OS ---
