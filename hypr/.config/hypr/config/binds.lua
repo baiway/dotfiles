@@ -108,6 +108,10 @@ hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(noctCall .. "panel-toggle clipboard")
 -- Notifications
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(noctCall .. "panel-toggle control-center notifications"))
 
+-- Gaming: toggle monitor scale 1.5 <-> 2.0 for RS3 + Alt1 (keep RS3 interface
+-- scaling at 100%; enlarge via the compositor so Alt1 still reads a 100% UI).
+hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("/home/bailey/.config/hypr/scripts/alt1-scale-toggle.sh"))
+
 -------------------------------
 ---- WORKSPACES & MONITORS ----
 -------------------------------

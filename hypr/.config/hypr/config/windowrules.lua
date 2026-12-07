@@ -117,3 +117,52 @@ hl.window_rule({
     },
     no_focus = true,
 })
+
+-- Alt1 (RS3 overlay toolkit) ------------------------------------------------
+-- Two windows, both class "alt1lite", matched by their exact titles:
+--   * toolbar  — 250x250 interactive UI, title "Alt1 Lite app"
+--   * overlay  — transparent, click-through, unfocusable BrowserWindow titled
+--                "Alt1Lite overlay window"; spawns lazily on first draw.
+-- Matching the overlay POSITIVELY (not "anything but the toolbar") keeps Alt1's
+-- other windows — error dialogs, popups — normal and closeable.
+-- RS3 runs via Bolt as an XWayland window (class "RuneScape"); Alt1 captures it
+-- via X11/XCB (works regardless of these rules). Wayland ignores the overlay's
+-- own positioning, so we pin it onto the RuneScape rectangle here.
+-- Sized to the monitor's LOGICAL size so it auto-adapts when the monitor scale
+-- changes (e.g. a gaming-scale toggle). Assumes the game fills the monitor.
+local RS3 = { x = 0, y = 0, w = "monitor_w", h = "monitor_h" }
+
+-- Keep the game window fixed so the overlay rectangle stays valid.
+hl.window_rule({
+    name    = "alt1-game-fixed",
+    match   = { class = "^(RuneScape)$" },
+    monitor = PRIMARY_MONITOR,
+    move    = { RS3.x, RS3.y },
+    size    = { RS3.w, RS3.h },
+    float   = true,
+})
+
+-- Overlay: the transparent game overlay only. Pin over the game.
+hl.window_rule({
+    name        = "alt1-overlay",
+    match       = { class = "^(alt1lite)$", initial_title = "^(Alt1Lite overlay window)$" },
+    monitor     = PRIMARY_MONITOR,
+    float       = true,
+    pin         = true,
+    move        = { RS3.x, RS3.y },
+    size        = { RS3.w, RS3.h },
+    no_blur     = true,
+    no_shadow   = true,
+    no_dim      = true,
+    no_focus    = true,
+    border_size = 0,
+    rounding    = 0,
+})
+
+-- Toolbar: keep it floating and pinned (visible across workspaces).
+hl.window_rule({
+    name  = "alt1-toolbar",
+    match = { class = "^(alt1lite)$", initial_title = "^(Alt1 Lite app)$" },
+    float = true,
+    pin   = true,
+})
