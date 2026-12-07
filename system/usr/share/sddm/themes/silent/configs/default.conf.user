@@ -1,0 +1,72 @@
+; Overrides for the Silent SDDM theme, merged on top of configs/default.conf.
+;
+; SDDM reads the file named by ConfigFile= in the theme's metadata.desktop, then
+; merges "<that file>.user" over the top. sddm-silent-theme does not ship a file
+; by this name, so pacman never touches it. Overriding by editing metadata.desktop
+; or one of the configs/*.conf files instead leaves a .pacnew on every upgrade and
+; eventually gets reverted without warning -- which is exactly what happened to the
+; previous configs/default-tweaked.conf arrangement.
+
+[General]
+; The whole HiDPI factor for the login screen, and the reason every size below
+; looked far smaller than its number suggested.
+;
+; The greeter runs on X11 and nothing sets Xft.dpi -- /usr/share/sddm/scripts/Xsetup
+; is empty -- and Qt will not derive a scale factor from the panel's physical size
+; on its own, so Screen.devicePixelRatio is 1 and logical DPI is 96. The theme sizes
+; everything as "value * scale * devicePixelRatio", which leaves every number in
+; this file as a literal pixel on a 3840x2160, 163 DPI panel: roughly 60% of the
+; apparent size the same number gives at 96 DPI.
+scale = 2.5
+
+[LockScreen.Clock]
+font-size = 100
+
+[LockScreen.Date]
+format = "ddd d MMM"
+font-size = 24
+
+[LockScreen.Message]
+font-size = 20
+icon-size = 20
+
+[LoginScreen.LoginArea.Username]
+font-size = 20
+
+; The password field and its button keep near-stock sizes. At 20 they dominated
+; the login area, because `height` stays at the stock 30 and the text has to fit
+; inside it.
+[LoginScreen.LoginArea.PasswordInput]
+font-size = 14
+icon-size = 16
+
+[LoginScreen.LoginArea.LoginButton]
+font-size = 14
+icon-size = 16
+
+[LoginScreen.LoginArea.Spinner]
+font-size = 20
+
+[LoginScreen.LoginArea.WarningMessage]
+font-size = 20
+
+[LoginScreen.MenuArea.Popups]
+font-size = 20
+icon-size = 20
+
+[LoginScreen.MenuArea.Session]
+font-size = 20
+icon-size = 20
+
+[LoginScreen.MenuArea.Layout]
+font-size = 20
+icon-size = 20
+
+[LoginScreen.MenuArea.Keyboard]
+icon-size = 20
+
+[LoginScreen.MenuArea.Power]
+icon-size = 20
+
+[Tooltips]
+font-size = 20
