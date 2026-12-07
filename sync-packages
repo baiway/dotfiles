@@ -37,7 +37,7 @@ log() { printf '\n\033[1;34m==>\033[0m %s\n' "$*"; }
 
 # Same parse the bootstrap script uses, so the two can never disagree about what
 # a "listed" package is.
-pkglist() { grep -vE '^\s*(#|$)' "$1" | sed 's/#.*//' | tr -d ' '; }
+pkglist() { grep -vE '^\s*(#|$)' "$1" | sed 's/#.*//' | tr -d ' ' || true; }
 
 # Append new packages with a comment prompting the user to describe what the
 # new package does
@@ -65,7 +65,11 @@ report_missing() {
   [[ -n $removed ]] || return 0
 
   while read -r pkg; do
-    reason="$(pacman -Qi "$pkg" 2>/dev/null | sed -n 's/^Install Reason *: //p')"
+    # `|| true` is load-bearing: a package in the `gone` category below is not
+    # installed, so `pacman -Qi` exits non-zero. Under `set -o pipefail` that
+    # becomes the command substitution's status and `set -e` aborts the script
+    # before the category it was meant to report can ever be printed.
+    reason="$(pacman -Qi "$pkg" 2>/dev/null | sed -n 's/^Install Reason *: //p' || true)"
     case "$reason" in
       '')                            gone+=("$pkg") ;;
       'Installed as a dependency'*)  dep+=("$pkg") ;;
@@ -95,7 +99,9 @@ reconcile() {
   local listed installed added removed count n=0 ans bulk=0
 
   listed="$(pkglist "$file" | sort)"
-  installed="$($query | sort)"
+  # `|| true`: `pacman -Qqem` exits non-zero when nothing matches, which is the
+  # real state of a fresh install with no AUR packages yet.
+  installed="$($query | sort || true)"
 
   added="$(comm -13 <(echo "$listed") <(echo "$installed"))"
   removed="$(comm -23 <(echo "$listed") <(echo "$installed"))"
