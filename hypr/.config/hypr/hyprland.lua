@@ -1,10 +1,12 @@
 -- CachyOS Hyprland Configuration
 
+-- variables and colors first: everything below may reference them.
+require("config.variables")
+require("config.colors")
+
 require("config.animations")
 require("config.autostart")
-require("config.colors")
 require("config.decorations")
-require("config.variables")
 require("config.environment")
 require("config.inputs")
 require("config.binds")
