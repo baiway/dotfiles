@@ -12,7 +12,13 @@ hl.config({
         vrr = 3,
     },
     xwayland = {
-        force_zero_scaling = true
+        -- false: XWayland surfaces are scaled by the compositor, so they come
+        -- out the right SIZE. true renders them 1:1 with physical pixels, which
+        -- is sharper but leaves the app to scale itself -- and Steam's client
+        -- has no self-scaling option left (STEAM_FORCE_DESKTOPUI_SCALING and
+        -- -forcedesktopscaling are both absent from current builds), so the
+        -- whole client renders at 1/1.5 size. Mild softness beats unreadable.
+        force_zero_scaling = false
     },
     ecosystem = {
         no_update_news = true,
