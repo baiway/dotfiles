@@ -44,6 +44,13 @@ for i = 1, NUM_WPM do
     hl.bind(mainMod .. " + ALT + " .. key,   hl.dsp.window.move({ workspace = i, follow = false }))
 end
 
+-- The gaming workspace is deliberately outside the loop above. It isn't one of
+-- the persistent per-monitor workspaces, and raising NUM_WPM to cover it would
+-- also bind SUPER + SHIFT + 4, which the region screenshot further down owns.
+-- So it gets ALT (send without following) but no SHIFT counterpart.
+hl.bind(mainMod .. " + ALT + " .. (GAMING_WORKSPACE % 10),
+        hl.dsp.window.move({ workspace = GAMING_WORKSPACE, follow = false }))
+
 -- Move & Resize with mouse
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
@@ -94,8 +101,9 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(noctCall .. "brightness-down"),
 -- from a single capture. Wrapped in `bash -c` because `>(...)` is process
 -- substitution, which the /bin/sh that Hyprland uses to exec may not support.
 -- `if area=$(slurp)` skips everything (no empty file) when you hit Esc.
--- SUPER+SHIFT+4 mirrors macOS's region-screenshot shortcut; it's free because
--- NUM_WPM is 3, so the move-to-workspace loop above never binds 4.
+-- SUPER+SHIFT+4 mirrors macOS's region-screenshot shortcut. It stays free
+-- because NUM_WPM is 3: the gaming workspace on 4 is bound explicitly, to
+-- SUPER+4 and SUPER+ALT+4 only, precisely so it never claims this combo.
 hl.bind(mainMod .. " + P",         hl.dsp.exec_cmd("hyprpicker -a"))
 hl.bind(mainMod .. " + SHIFT + 4", hl.dsp.exec_cmd([[bash -c 'mkdir -p ~/Pictures/Screenshots && if area=$(slurp); then grim -g "$area" - | tee >(wl-copy) > ~/Pictures/Screenshots/Screenshot-$(date +%F_%T).png && dunstify "Screenshot of the region taken" -t 1000; fi']]))
 
@@ -118,6 +126,11 @@ for i = 1, NUM_WPM do
     local key = i % 10
     hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
 end
+-- variables.lua keeps the gaming workspace a plain number specifically so it
+-- answers to SUPER + <n>, but nothing ever bound it. Games open there, so
+-- being unable to tab back to one was just an oversight.
+hl.bind(mainMod .. " + " .. (GAMING_WORKSPACE % 10),
+        hl.dsp.focus({ workspace = GAMING_WORKSPACE }))
 -- Relative
 for i = 1, NUM_WPM do
     local key = i % 10
