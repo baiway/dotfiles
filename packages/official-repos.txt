@@ -1,5 +1,5 @@
 # Official repos (core/extra + CachyOS). Installed by `bootstrap-cachyos` via:
-#   shelly install --no-confirm <pkgs>
+#   sudo pacman -Syu --needed <pkgs>
 #
 # To check this list against installed packages, run `./sync-packages`.
 # It reports drift and only ever appends, so the comments and sections below survive.
@@ -7,6 +7,7 @@
 # --- toolchain needed to build AUR packages ---
 base-devel        # Package group with the compilers/tools `makepkg` needs
 git               # Version control. See: https://git-scm.com/
+paru              # AUR helper; builds packages/aur.txt. See: https://github.com/Morganamilo/paru
 
 # --- CLI ---
 helix             # Editor (binary is `helix`, aliased to `hx`). See: https://helix-editor.com/
@@ -17,7 +18,8 @@ fd                # Faster `find`. See: https://github.com/sharkdp/fd
 fzf               # Fuzzy finder. See: https://github.com/junegunn/fzf
 zoxide            # Smarter `cd`. See: https://github.com/ajeetdsouza/zoxide
 bat               # Prettier `cat`. See: https://github.com/sharkdp/bat
-jq                # JSON processor (used by bootstrap to read AUR metadata). See: https://jqlang.org/
+jq                # JSON processor. See: https://jqlang.org/
+tectonic          # Self-contained LaTeX engine. See: https://tectonic-typesetting.github.io/
 tealdeer          # More readable `man` pages; provides `tldr` (Rust client). See: https://github.com/tealdeer-rs/tealdeer
 tree              # Useful for copy-pasting plaintext directory structures
 github-cli        # GitHub CLI; provides `gh`. See: https://cli.github.com/
@@ -34,7 +36,7 @@ noto-fonts
 noto-fonts-cjk
 noto-fonts-emoji
 awesome-terminal-fonts
-cantarell-fontso
+cantarell-fonts
 ttf-bitstream-vera
 ttf-dejavu
 ttf-liberation
@@ -43,6 +45,7 @@ ttf-opensans
 
 # --- GUI ---
 firefox             # Web browser
+torbrowser-launcher # Downloads/updates Tor Browser. See: https://www.torproject.org/
 zen-browser-bin     # Web browser. See: https://zen-browser.app/
 ghostty             # Terminal emulator. See: https://ghostty.org/
 alacritty           # Terminal emulator
@@ -53,7 +56,8 @@ proton-vpn-gtk-app  # Proton VPN. See: https://protonvpn.com/
 claude-desktop      # Generative AI client. See: https://claude.ai/
 vlc                 # Media player
 vlc-plugins-all
-discord             # Instant-messaging application 
+discord             # Instant-messaging application
+fuse2               # Provides libfuse.so.2, needed to launch most AppImages
 
 # --- Core / Bundled with Cachy OS ---
 # TODO structure this list more nicely
@@ -195,7 +199,6 @@ rebuild-detector     # Scans system after updates to identify AUR and locally-in
 reflector            # Python script that retrieves the latest mirror list, filters the most up-to-date servers by country and protocol, sorts them by download speed, and overwrites `/etc/pacman.d/mirrorlist`
 sddm                 # Simple Desktop Display Manager (login screen)
 sg3_utils  # Low-level utilities that send SCSI commands directly to storage devices
-shelly # Package manager
 smartmontools  # Controls and monitors storage devices using the Self-Monitoring, Analysis, and Reporting Technology (S.M.A.R.T.) system
 s-nail  # Mail processing system
 snapper  # Manages filesystem snapshots

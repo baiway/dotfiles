@@ -1,17 +1,27 @@
 # AUR packages. Installed by `bootstrap-cachyos` via:
-#   shelly aur install <pkgs>
+#   paru -S --needed <pkgs>
 #
 # To check this list against installed packages, run `./sync-packages`.
 # It reports drift and only ever appends, so the comments and sections below survive.
 #
 # NOTE: AUR packages are community-maintained. Read the PKGBUILD before
-# installing — `shelly aur search-pkgbuild <pkg>` prints it — especially for
-# anything that pulls a binary from a third-party URL.
+# installing — `paru` shows it for review during `-S`, and `paru -Gp <pkg>`
+# prints it on its own — especially for anything that pulls a binary from a
+# third-party URL.
+#
+# `claude-desktop` and `zen-browser-bin` used to live here. CachyOS now ships
+# both in its own binary repo, so they moved to `official-repos.txt`; don't add
+# them back here unless they get dropped from the repo again.
+#
+# One entry below is NOT installable from the AUR and is marked [vendor]:
+# `bootstrap-cachyos` keeps it out of the `paru` call (see VENDOR_PKGS there) and
+# installs it from the vendor's own PKGBUILD instead. It stays listed here so
+# `sync-packages`, which reconciles this file against `pacman -Qqem`, doesn't
+# report it as permanent drift. Keep the two in step if you add another.
 
-claude-desktop         # repackages Anthropic's official `.deb` verbatim
-zen-browser-bin        # Web browser. See: https://zen-browser.app/
 proton-pass-bin        # repackages Proton's official .deb
 sddm-silent-theme      # Login manager theme. See: https://github.com/uiriansan/SilentSDDM
 bolt-launcher          # Third-party RuneScape launcher
 openssl-1.1            # Requirement of Bolt
-protonmail-bridge-bin  # Required for Proton Mail open in Thunderbird mail client
+protonmail-bridge-bin  # [vendor] Not in the AUR; built from Proton's own PKGBUILD.
+                       # Required to open Proton Mail in Thunderbird.
