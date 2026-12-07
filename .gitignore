@@ -20,5 +20,9 @@ ssh/.ssh/known_hosts
 ssh/.ssh/id_*
 ssh/.ssh/*.pub
 
+# Stray venv from running `uv` on the default Python environment without
+# `UV_PROJECT_ENVIRONMENT` (the real one lives in `~/.local/share/python/venv`)
+python/.config/python/.venv/
+
 # Stow per-package ignores (created on demand)
 .stow-local-ignore

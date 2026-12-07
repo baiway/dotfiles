@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Show a line of LaTeX source in Sioyek ("forward search"). Bound to `space v`
+# in Helix (see helix/.config/helix/config.toml).
+#
+#   view-in-pdf <file> <line> [<column>]
+#
+# Helix cannot label a custom key binding: its `space` menu shows the whole
+# command. So this is on the PATH under a name that says what the key does.
+#
+# Needs SyncTeX data next to the PDF. For a Tectonic project that means
+# `synctex = true` under `[[output]]` in Tectonic.toml.
+#
+# Helix shows standard output in a popup, so this stays silent on success. If
+# the command fails, Helix only shows what was written to standard error.
+set -euo pipefail
+
+SIOYEK="/Applications/sioyek.app/Contents/MacOS/sioyek"
+
+[[ $# -ge 2 && -f $1 ]] || { echo "Usage: view-in-pdf <file> <line> [<column>]" >&2; exit 1; }
+file="$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"
+line="$2"
+column="${3:-0}"
+
+# Find the PDF: walk up from the source file, looking for SyncTeX data that
+# lists it, either beside the sources or in Tectonic's build/<output>/.
+synctex=""
+dir="$(dirname "$file")"
+while [[ -z $synctex ]]; do
+  for candidate in "$dir"/*.synctex.gz "$dir"/build/*/*.synctex.gz; do
+    # (`grep -c`, not `-q`: quitting early would fail the pipeline.)
+    if [[ -f $candidate ]] && gzip -dc "$candidate" | grep -cF ":$file" >/dev/null; then
+      synctex="$candidate"
+      break
+    fi
+  done
+  [[ $dir == / ]] && break
+  dir="$(dirname "$dir")"
+done
+[[ -n $synctex ]] || { echo "No SyncTeX data lists $file. Has the PDF been built with SyncTeX enabled?" >&2; exit 1; }
+pdf="${synctex%.synctex.gz}.pdf"
+
+# Start Sioyek if it is not running, and wait until it can take commands
+if ! pgrep -xq sioyek; then
+  open -a sioyek "$pdf"
+  for _ in {1..50}; do
+    pgrep -xq sioyek && break
+    sleep 0.1
+  done
+  sleep 1
+fi
+
+# This also brings Sioyek to the front. Add `--nofocus` to stay in Helix.
+"$SIOYEK" "$pdf" \
+  --forward-search-file "$file" \
+  --forward-search-line "$line" \
+  --forward-search-column "$column" >/dev/null 2>&1

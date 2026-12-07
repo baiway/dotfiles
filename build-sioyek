@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Build Sioyek (PDF viewer, https://sioyek.info/) from source and install it
+# to /Applications. Idempotent: re-running updates the checkout and rebuilds
+# only what changed.
+#
+# Why from source?
+# =================
+# The last release (2.0.0, December 2022) is Intel-only and years behind the
+# `development` branch, and Homebrew disabled its cask in September 2026 because
+# the release is unsigned. A local build is native arm64, is signed ad hoc and
+# never gets quarantined.
+#
+#   ./build-sioyek            # build the latest `development`
+#   ./build-sioyek 1e2f8037   # build a specific commit, tag or branch
+#
+# Last known-good commit: 1e2f8037 (4 November 2026), with Homebrew Qt 6.12.0
+# and Apple clang 21 on macOS 27.2. If the latest `development` fails to
+# build or misbehaves, pass that commit.
+#
+# This deliberately avoids upstream's `build_mac.sh`, which uses qmake, and
+# qmake refuses to run without the full Xcode. The CMake build only needs the
+# Command Line Tools. See: https://github.com/ahrm/sioyek/issues/1686
+#
+# Set `SIOYEK_SRC` to keep the checkout somewhere other than ~/scratch/sioyek.
+# The config lives in the `sioyek` Stow package (~/.config/sioyek).
+set -euo pipefail
+
+log() { printf "==> %s\n" "$*"; }
+
+SRC="${SIOYEK_SRC:-$HOME/scratch/sioyek}"
+REF="${1:-origin/development}"
+APP="/Applications/sioyek.app"
+JOBS="$(sysctl -n hw.logicalcpu)"
+BUILD_LOG="$SRC/build.log"
+
+# Run a build step with its (very chatty) output sent to the log, and show the
+# end of the log if the step fails.
+quietly() {
+  if ! "$@" >>"$BUILD_LOG" 2>&1; then
+    tail -n 40 "$BUILD_LOG"
+    log "Build failed. Full log: $BUILD_LOG"
+    exit 1
+  fi
+}
+
+# 1. Build dependencies. `macdeployqt` (step 5) copies Qt into the app, so
+#    these are only needed to build Sioyek, not to run it.
+#    Only missing formulae are installed: `brew install` on one that is
+#    already present would upgrade it.
+log "Installing build dependencies..."
+for formula in cmake harfbuzz qtbase qtdeclarative qtsvg qtspeech; do
+  brew list --formula "$formula" >/dev/null 2>&1 || brew install --quiet "$formula"
+done
+
+# 2. Fetch the source. MuPDF and zlib are vendored as submodules.
+if [[ ! -d "$SRC/.git" ]]; then
+  log "Cloning Sioyek into $SRC..."
+  git clone --branch development https://github.com/ahrm/sioyek.git "$SRC"
+fi
+cd "$SRC"
+git fetch --quiet origin
+log "Checking out $REF..."
+git checkout --quiet --detach "$REF"
+git submodule update --init --recursive --depth 1
+COMMIT="$(git rev-parse --short HEAD)"
+: >"$BUILD_LOG"
+
+# 3. Build the vendored MuPDF static libraries
+log "Building MuPDF..."
+quietly make -C mupdf HAVE_GLUT=no HAVE_X11=no -j"$JOBS" libs libmupdf-threads
+
+# 4. Build Sioyek against Homebrew's Qt
+log "Building Sioyek ($COMMIT)..."
+quietly cmake -S . -B build-cmake -Wno-dev \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$(brew --prefix)"
+quietly cmake --build build-cmake -j"$JOBS"
+
+# 5. Assemble a self-contained app in `dist/`. The CMake build leaves out
+#    several things that upstream's qmake build provides: the tutorial, an
+#    icon and the Info.plist that registers Sioyek as a PDF viewer.
+log "Assembling the app bundle..."
+STAGED="$SRC/dist/sioyek.app"
+mkdir -p "$STAGED"
+rsync -a --delete build-cmake/sioyek.app/ "$STAGED/"
+chmod -R u+w "$STAGED" # CMake writes a read-only Info.plist, replaced below
+cp tutorial.pdf "$STAGED/Contents/Resources/"
+
+ICONSET="$SRC/dist/sioyek.iconset"
+mkdir -p "$ICONSET"
+icon() { sips -z "$1" "$1" resources/sioyek-icon-linux.png --out "$ICONSET/icon_$2.png" >/dev/null; }
+for size in 16 32 128; do
+  icon "$size" "${size}x${size}"
+  icon "$((size * 2))" "${size}x${size}@2x"
+done
+icon 256 256x256 # The source image is 256 px, so there is no 256x256@2x
+iconutil --convert icns --output "$STAGED/Contents/Resources/sioyek.icns" "$ICONSET"
+
+sed -e "s/@EXECUTABLE@/sioyek/" \
+    -e "s/@ICON@/sioyek.icns/" \
+    -e "s/@SHORT_VERSION@/dev-$COMMIT/" \
+    resources/Info.plist > "$STAGED/Contents/Info.plist"
+# Inverse search (sioyek/.config/sioyek/show-in-helix) drives Ghostty with
+# AppleScript. macOS only offers to allow that if the app says why it asks.
+plutil -insert NSAppleEventsUsageDescription \
+  -string "Sioyek opens LaTeX source in Helix by controlling Ghostty." \
+  "$STAGED/Contents/Info.plist"
+
+quietly macdeployqt "$STAGED"
+quietly codesign --force --deep --sign - "$STAGED"
+
+HOMEBREW_LINKS="$(find "$STAGED" -type f \( -perm +111 -o -name "*.dylib" \) -exec otool -L {} + 2>/dev/null \
+  | grep -c "$(brew --prefix)" || true)"
+if ((HOMEBREW_LINKS > 0)); then
+  log "Warning: the app still links against Homebrew, so it may break on 'brew upgrade'."
+fi
+
+# 6. Install
+log "Installing to $APP..."
+mkdir -p "$APP"
+rsync -a --delete "$STAGED/" "$APP/"
+
+log "Installed Sioyek $COMMIT. Open a PDF with: open -a sioyek <file>"
