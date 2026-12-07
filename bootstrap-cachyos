@@ -8,94 +8,79 @@ cd "$DOTFILES"
 log() { printf '\n\033[1;34m==>\033[0m %s\n' "$*"; }
 
 # Strip comments/blank lines from a package list.
-pkglist() { grep -vE '^\s*(#|$)' "$1" | sed 's/#.*//' | tr -d ' '; }
+pkglist() { grep -vE '^\s*(#|$)' "$1" | sed 's/#.*//' | tr -d ' ' || true; }
 
-# --- 1. shelly ---------------------------------------------------------------
-# `shelly` is a modern package manager for Arch Linux designed to be a more user-friendly
-# alternative. It has a CLI and GUI, and interfaces directly with `libalpm`, the same
-# low-level package manager used by `pacman`. Since `pacman` ships with all Arch-based
-# distributions, `shelly` can safely be installed as follows (even though it is currently
-# shipped with CachyOS by default):
-if ! command -v shelly >/dev/null 2>&1; then
-  log "shelly not found — installing it"
-  sudo pacman -S --needed --noconfirm shelly
+# --- 1. paru -----------------------------------------------------------------
+# Everything below is driven by `pacman` (official repos) and `paru` (AUR). Both
+# speak plain ALPM, which is the one package-management interface every Arch-based
+# distribution is guaranteed to ship, so this script does not depend on whatever
+# front-end CachyOS currently bundles.
+if ! command -v paru >/dev/null 2>&1; then
+  log "paru not found — installing it"
+  if pacman -Si paru >/dev/null 2>&1; then
+    # CachyOS ships paru in its own repo, so there is no chicken-and-egg here.
+    sudo pacman -S --needed --noconfirm paru
+  else
+    # Plain Arch, or the CachyOS repo isn't configured yet. paru is the one AUR
+    # package that cannot be installed by an AUR helper, so build it by hand.
+    log "  paru not in the configured repos — building it from the AUR"
+    sudo pacman -S --needed --noconfirm base-devel git
+    paru_build="$(mktemp -d)"
+    git clone --depth=1 https://aur.archlinux.org/paru.git "$paru_build/paru"
+    ( cd "$paru_build/paru" && makepkg -si --noconfirm )
+    rm -rf "$paru_build"
+  fi
 fi
 
 # --- 2. official repos -------------------------------------------------------
 log "Installing packages from the official repos"
-# `--upgrade` makes this idempotent: already-installed packages are upgraded
-# rather than treated as an error (the equivalent of pacman's --needed).
 mapfile -t REPO_PKGS < <(pkglist packages/official-repos.txt)
-shelly install --no-confirm --upgrade "${REPO_PKGS[@]}"
+# `-Syu` belongs in the same transaction as the installs. On a rolling release,
+# installing a new package against a stale sync database is a partial upgrade: you
+# can pull in a library built against a newer glibc than the one on disk. Doing
+# both at once is the only safe order.
+#
+# `--needed` is what makes re-runs cheap — already-current packages are skipped
+# rather than reinstalled.
+sudo pacman -Syu --needed --noconfirm "${REPO_PKGS[@]}"
 
 # --- 3. AUR ------------------------------------------------------------------
-# `shelly aur install` builds from the AUR directly
-mapfile -t AUR_PKGS < <(pkglist packages/aur.txt)
+# Packages listed in aur.txt that are NOT actually installable from the AUR, and
+# so must not be handed to paru -- it would fail to resolve them and, under
+# `set -e`, take the whole AUR stage down with it. They are still listed in
+# aur.txt because `sync-packages` reconciles that file against `pacman -Qqem`
+# (every foreign package), so dropping them there would show up as permanent
+# drift. Each one needs its own install step below.
+VENDOR_PKGS=(protonmail-bridge-bin)
+
+log "Installing AUR packages"
+mapfile -t AUR_PKGS < <(
+  pkglist packages/aur.txt | grep -vxF -f <(printf '%s\n' "${VENDOR_PKGS[@]}") || true
+)
 
 if ((${#AUR_PKGS[@]})); then
-  log "Fetching AUR PKGBUILDs for: ${AUR_PKGS[*]}"
-  # Fetch PKGBUILD as JSON for each AUR package. Used to check against pre-installed
-  # versions to save unnecessarily downloading pre-installed packages. Also used to
-  # display to the user in review step below.
-  aur_json="$(shelly aur search-pkgbuild "${AUR_PKGS[@]}" --json)"
-
-  AUR_TODO=()
-  for pkg in "${AUR_PKGS[@]}"; do
-    pkgbuild="$(jq -r --arg n "$pkg" '.[] | select(.Name==$n) | .PkgBuild' <<<"$aur_json")"
-    if [[ -z $pkgbuild ]]; then
-      log "  WARNING: no PKGBUILD returned for $pkg — will attempt install anyway"
-      AUR_TODO+=("$pkg"); continue
-    fi
-    want="$(grep -oP '^pkgver=\K.*' <<<"$pkgbuild" | head -1 | tr -d "\"'")"
-    want+="-$(grep -oP '^pkgrel=\K.*' <<<"$pkgbuild" | head -1 | tr -d "\"'")"
-    have="$(pacman -Q "$pkg" 2>/dev/null | awk '{print $2}')"
-    if [[ $want != -* && $want == "$have" ]]; then
-      log "  $pkg $have is up to date — skipping"
-    else
-      AUR_TODO+=("$pkg")
-    fi
-  done
-
-  if ((${#AUR_TODO[@]})); then
-    log "Reviewing PKGBUILDs for: ${AUR_TODO[*]}"
-    # Most of these fetch a vendor binary from a third-party URL. Read before building!
-    # Prefer `bat` (syntax-highlighted, installed from the official repos above) as
-    # the pager; fall back to $PAGER/less if it isn't there yet.
-    if command -v bat >/dev/null 2>&1; then
-      pkgbuild_pager=(bat --language=bash --style=plain --paging=always)
-    else
-      pkgbuild_pager=("${PAGER:-less}")
-    fi
-    # Show the PKGBUILDs under a clear header.
-    # `|| true`: quitting the pager early (e.g. `q` in less) sends SIGPIPE up the
-    # pipe, and pipefail + set -e would otherwise abort the whole run.
-    jq -r --args '
-      .[] | select(.Name as $n | $ARGS.positional | index($n)) |
-      "# ==================== PKGBUILD: \(.Name) ====================\n\n\(.PkgBuild)\n"
-    ' <<<"$aur_json" "${AUR_TODO[@]}" | "${pkgbuild_pager[@]}" || true
-
-    # `|| reply=n`: a bare `read` returning non-zero on EOF (Ctrl-D / piped stdin)
-    # would trip set -e before the branch below; default to "no" instead.
-    read -rp $'\nProceed with AUR install? [y/N] ' reply || reply=n
-    if [[ ${reply,,} == y* ]]; then
-      log "Installing AUR packages"
-      shelly aur install --no-confirm "${AUR_TODO[@]}"
-    else
-      log "Skipped AUR packages. Re-run this script to try again."
-    fi
-  else
-    log "All AUR packages are up to date — nothing to build."
-  fi
+  # paru does for free what this script used to do by hand: it resolves each name
+  # against the AUR, compares against what's installed, skips anything already
+  # current (`--needed`), and shows the PKGBUILD for review before building.
+  #
+  # Deliberately NOT `--noconfirm`: most of these packages fetch a vendor binary
+  # from a third-party URL, so the review prompt is the entire point. Read the
+  # PKGBUILD before you let it build. `paru --review` forces the review step if
+  # you have turned it off in ~/.config/paru/paru.conf.
+  paru -S --needed "${AUR_PKGS[@]}"
 fi
 
 # --- 3b. Proton Mail Bridge --------------------------------------------------
-# Proton ships an official `PKGBUILD` that repackages their prebuilt `.deb` (no source
-# build; the `.deb` is sha256-pinned inside that `PKGBUILD`). Shelly is currently
-# raising false-positive security issues with the AUR package, so this is just a
-# work-around for now.
-# The PKGBUILD is tiny (~1 KB), so we grab it first, read its version, and only download
-# the large `.deb` and rebuild when it's newer than what's installed (keeps re-runs cheap
-# and idempotent).
+# Not in the AUR under any name -- checked against the AUR RPC: there is no
+# `protonmail-bridge-bin` entry, and the community packages that do exist
+# (`protonmail-bridge-free`, `protonmail-bridge-nokeychain`) are different
+# packages built from source. Proton publishes its own PKGBUILD that repackages
+# their prebuilt `.deb` (no source build; the `.deb` is sha256-pinned inside the
+# PKGBUILD), so fetch that directly.
+#
+# The PKGBUILD is tiny (~1 KB), so grab it first, read its version, and only
+# download the large `.deb` and rebuild when it's newer than what's installed
+# (keeps re-runs cheap and idempotent).
 log "Checking Proton Mail Bridge (Proton's official PKGBUILD)"
 bridge_build="$(mktemp -d)"
 if curl -fsSL https://proton.me/download/bridge/PKGBUILD -o "$bridge_build/PKGBUILD"; then
@@ -151,7 +136,7 @@ fi
 #     rsvg-convert -w $s -h $s zen/.local/share/icons/hicolor/scalable/apps/zen-browser.svg \
 #       -o zen/.local/share/icons/hicolor/${s}x${s}/apps/zen-browser.png
 #   done
-PACKAGES=(git fish ssh helix ghostty zen hypr shelly)
+PACKAGES=(git fish ssh helix ghostty zen hypr)
 
 # Pre-create ~/.ssh as a real dir (mode 700) so stow symlinks ~/.ssh/config into
 # it rather than folding the whole ~/.ssh into one symlink pointing at the repo.

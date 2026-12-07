@@ -12,7 +12,7 @@ cd ~/.dotfiles && ./bootstrap
 The script is idempotent — re-running is safe. It will:
 
 1. Detect the operating system (only macOS and CachyOS supported)
-2. Install a package manager (Homebrew on macOS; Shelly on CachyOS).
+2. Install a package manager (Homebrew on macOS; `paru` for the AUR on CachyOS — official-repo packages go through `pacman`, which is already present).
 3. Install the listed packages. See [`Brewfile`](Brewfile) for macOS and [`packages`](packages) for CachyOS (both official and AUR).
 4. `stow` each package into `$HOME`, creating symlinks like `~/.zshrc → ~/.dotfiles/zsh/.zshrc`.
 5. Install Python 3.14 via `uv`.
@@ -37,19 +37,19 @@ their own `PACKAGES` list, so Linux-only packages like `hypr` stay off macOS.
 
 ### Adding a new config to the repo
 
-To move an existing config (say `~/.config/shelly/config.json`) under version control:
+To move an existing config (say `~/.config/btop/btop.conf`) under version control:
 
 ```sh
 cd ~/.dotfiles                                    # Always run stow from here
-mkdir -p shelly/.config/shelly                    # Mirror the path it has in $HOME
-mv ~/.config/shelly/config.json shelly/.config/shelly/
-stow --target="$HOME" shelly                      # Symlinks it back into place
+mkdir -p btop/.config/btop                        # Mirror the path it has in $HOME
+mv ~/.config/btop/btop.conf btop/.config/btop/
+stow --target="$HOME" btop                        # Symlinks it back into place
 ```
 
 The package's internal tree must mirror where the file lives under `$HOME`: a file
-at `~/.config/shelly/config.json` lives at `shelly/.config/shelly/config.json` in the
-repo. After stowing, `~/.config/shelly/config.json` is a symlink into the repo, so
-`git status` shows the new `shelly/` package. Add it to the relevant bootstrap's
+at `~/.config/btop/btop.conf` lives at `btop/.config/btop/btop.conf` in the
+repo. After stowing, `~/.config/btop/btop.conf` is a symlink into the repo, so
+`git status` shows the new `btop/` package. Add it to the relevant bootstrap's
 `PACKAGES` list (`bootstrap-cachyos` and/or `bootstrap-macos`) so a fresh install
 stows it too.
 
