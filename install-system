@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Install the system-level config under system/ into /. Idempotent.
+#
+# These files are deliberately NOT stow packages. The SDDM greeter runs as the
+# `sddm` user and reads its theme config from /usr/share, but $HOME is 0700, so
+# `sddm` cannot traverse into this repo: a symlink would resolve to nothing and
+# the greeter would silently fall back to stock sizes. So copy, don't link --
+# which also means this has to be re-run after changing anything under system/.
+set -euo pipefail
+
+DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$DOTFILES"
+
+if ((EUID != 0)); then
+  exec sudo "$0" "$@"
+fi
+
+log() { printf '\n\033[1;34m==>\033[0m %s\n' "$*"; }
+
+log "Installing system config"
+while IFS= read -r -d '' src; do
+  dest="/${src#system/}"
+  install -Dm644 "$src" "$dest"
+  printf '    %s\n' "$dest"
+done < <(find system -type f -print0)
+
+# The login screen used to be customised by copying configs/default.conf to
+# configs/default-tweaked.conf and repointing metadata.desktop at it. Both are
+# superseded by configs/default.conf.user, and the metadata.desktop edit is the
+# half pacman fights with -- the 1.5.0 -> 1.5.1 upgrade left a .pacnew behind.
+# Undo it. No-ops on a machine that never had it.
+SILENT=/usr/share/sddm/themes/silent
+if [[ -d $SILENT ]]; then
+  log "Reverting legacy SDDM theme edits"
+  rm -f "$SILENT/configs/default-tweaked.conf"
+  if [[ -f $SILENT/metadata.desktop.pacnew ]]; then
+    mv "$SILENT/metadata.desktop.pacnew" "$SILENT/metadata.desktop"
+  else
+    sed -i -e '\|^ConfigFile=configs/default-tweaked\.conf$|d' \
+           -e 's|^# ConfigFile=configs/default\.conf$|ConfigFile=configs/default.conf|' \
+           "$SILENT/metadata.desktop"
+  fi
+  printf '    %s\n' "$(grep '^ConfigFile=' "$SILENT/metadata.desktop")"
+fi
+
+log "Done. Changes to the login screen apply at the next login."

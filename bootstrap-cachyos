@@ -176,4 +176,10 @@ stow --target="$HOME" --restow "${PACKAGES[@]}"
 # Running panels/menus still cache in memory, so a fresh login is needed afterwards.
 touch "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 
+# --- 8. system config --------------------------------------------------------
+# Everything under system/ mirrors `/` rather than `$HOME`, and is copied rather
+# than stowed: the SDDM greeter runs as the `sddm` user, which cannot traverse
+# into $HOME at 0700, so a symlink into this repo would resolve to nothing.
+./install-system
+
 log "Done. Remaining manual steps are in SETUP.md."

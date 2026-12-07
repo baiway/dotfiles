@@ -22,6 +22,8 @@ The script is idempotent (re-running is safe). It will:
 5. Install Python via `uv`. On macOS, also build the default environment that a
    bare `python` uses when no venv is active (see
    [`python/.config/python`](python/.config/python)).
+6. On CachyOS, copy the system-level config under [`system`](system) into `/`
+   (see [Layout](#layout)).
 
 Then follow [`SETUP.md`](SETUP.md) for the remaining manual steps (account sign-ins,
 SSH key generation, theme setting, etc.).
@@ -59,6 +61,12 @@ Each top-level directory is a Stow package whose internal tree mirrors `$HOME`:
 
 Packages are stowed per-platform: `bootstrap-macos` and `bootstrap-cachyos` each carry
 their own `PACKAGES` list, so Linux-only packages like `hypr` stay off macOS.
+
+`system` is the one exception: its tree mirrors `/` rather than `$HOME`, and
+`install-system` copies the files into place instead of symlinking them. The SDDM
+greeter runs as the `sddm` user and reads its theme config from `/usr/share`, but
+`$HOME` is `0700`, so `sddm` cannot follow a symlink back into this repo. Re-run
+`./install-system` after changing anything under `system`.
 
 ### Adding a new config to the repo
 
