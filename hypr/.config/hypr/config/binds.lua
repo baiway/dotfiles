@@ -101,11 +101,13 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(noctCall .. "brightness-down"),
 -- from a single capture. Wrapped in `bash -c` because `>(...)` is process
 -- substitution, which the /bin/sh that Hyprland uses to exec may not support.
 -- `if area=$(slurp)` skips everything (no empty file) when you hit Esc.
+-- notify-send, not dunstify: dunst isn't installed (noctalia owns
+-- org.freedesktop.Notifications), so the confirmation never fired.
 -- SUPER+SHIFT+4 mirrors macOS's region-screenshot shortcut. It stays free
 -- because NUM_WPM is 3: the gaming workspace on 4 is bound explicitly, to
 -- SUPER+4 and SUPER+ALT+4 only, precisely so it never claims this combo.
 hl.bind(mainMod .. " + P",         hl.dsp.exec_cmd("hyprpicker -a"))
-hl.bind(mainMod .. " + SHIFT + 4", hl.dsp.exec_cmd([[bash -c 'mkdir -p ~/Pictures/Screenshots && if area=$(slurp); then grim -g "$area" - | tee >(wl-copy) > ~/Pictures/Screenshots/Screenshot-$(date +%F_%T).png && dunstify "Screenshot of the region taken" -t 1000; fi']]))
+hl.bind(mainMod .. " + SHIFT + 4", hl.dsp.exec_cmd([[bash -c 'mkdir -p ~/Pictures/Screenshots && if area=$(slurp); then grim -g "$area" - | tee >(wl-copy) > ~/Pictures/Screenshots/Screenshot-$(date +%F_%T).png && notify-send -t 1000 "Screenshot of the region taken"; fi']]))
 
 -- Theming and Wallpaper
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(noctCall .. "panel-toggle wallpaper"))
